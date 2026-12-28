@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es-CL"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>LicitaLens · Compras públicas</title>
+<style>
+body{margin:auto;max-width:1100px;padding:3vw;background:#f5f4ed;color:#132f37;font:16px system-ui;font-variant-numeric:tabular-nums}
+header,form,.grid,.summary{display:flex;gap:20px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+header{border-bottom:3px solid;padding-bottom:14px;font:bold 18px monospace}
+mark{background:#ffdb92;padding:6px;font:14px system-ui}
+h1{font:clamp(35px,5vw,60px) Georgia;margin:24px 0}
+form{align-items:end}label{flex:1;font-size:14px}
+select,button{font:inherit;color:inherit;padding:10px;border:1px solid #829498;background:transparent;border-radius:4px}
+select{display:block;width:100%;margin-top:5px;font-size:16px}
+button{cursor:pointer;background:#15363e;color:white}
+.summary{margin:28px 0;border-block:1px solid;padding:16px 0}
+strong{display:block;font-size:clamp(22px,3vw,35px)}
+article{background:#123740;color:white;padding:22px}
+h2{font:26px Georgia;margin:0 0 16px}
+.chart{display:flex;gap:1%;overflow:auto}
+.cell{flex:1;min-width:48px;text-align:center;font:14px monospace}
+i{display:block;background:#73cbbe;margin:6px auto 10px;width:68%}
+.hot{background:#ffc466}
+small,footer{line-height:1.6}
+.grid{align-items:start}
+section{flex:1;min-width:min(320px,100%);margin-top:28px}
+.row{background:linear-gradient(to right,#cee8df var(--w),transparent var(--w));padding:9px;margin-bottom:6px}
+.row b{float:right}
+footer{margin:26px 0;font-size:14px}a{color:inherit}
+</style>
+<header>▥ LicitaLens / Chile <mark>Demo sintética · Corte 31 dic 2025</mark></header>
+<h1>¿Quién compra y con qué frecuencia?</h1>
+<form></form>
+<main aria-live="polite"></main>
+<footer>Fuente de la demo · Simulación propia de 2025 con organismos ficticios. Referencias para datos reales
+<a href="https://www.chilecompra.cl/datos-abiertos/">ChileCompra</a> y
+<a href="https://datos-abiertos.chilecompra.cl/descargas">descargas</a>. Sin conexión automática.</footer>
+<script src="motor.js"></script>
+<script>
+const rows=demo(), form=document.querySelector("form"), main=document.querySelector("main");
+const labels={category:"Categoría",region:"Región",buyer:"Organismo"};
+const names="Ene Feb Mar Abr May Jun Jul Ago Sep Oct Nov Dic".split(" ");
+const money=n=>"$"+n.toLocaleString("es-CL");
+for(const [key,title] of Object.entries(labels)){
+  const label=document.createElement("label"), select=document.createElement("select");
+  label.textContent=title;
+  select.name=key;
+  select.add(new Option("Ver todo",""));
+  for(const value of new Set(rows.map(r=>r[key]))) select.add(new Option(value,value));
+  label.append(select);
+  form.append(label);
+}
+form.insertAdjacentHTML("beforeend",'<button type="reset">Limpiar</button>');
+function render(){
+  const a=analyze(rows,Object.fromEntries(new FormData(form)));
+  if(!a.count){
+    main.innerHTML="<h2 style='margin-top:30px'>Sin compras para esta combinación. Prueba otra región o limpia los filtros.</h2>";
+    return;
+  }
+  const buyers=a.rank("buyer");
+  const chart=a.months.map((m,i)=>{
+    const height=Math.round(130*m/Math.max(...a.months));
+    return `<div class="cell" title="${money(m)} CLP" style="padding-top:${130-height}px">
+    ${(m/1e6).toFixed(1).replace(".",",")}<i class="${a.high.includes(i)?"hot":""}" style="height:${height}px"></i>${names[i]}</div>`;
+  }).join("");
+  const panels=Object.entries(labels).map(([k,label])=>{
+    const list=a.rank(k).map(x=>`<div class="row" style="--w:${100*x.sum/a.total}%">
+    <b>${money(x.sum)}</b>${x.name}<br><small>${x.n} órdenes · ${x.active.size}/12 meses activos</small></div>`).join("");
+    return `<section><h2>${label}</h2>${list}</section>`;
+  }).join("");
+  main.innerHTML=`<div class="summary"><div>Monto total · CLP<strong>${money(a.total)}</strong></div>
+  <div>Órdenes<strong>${a.count}</strong></div><div>Organismos<strong>${buyers.length}</strong></div>
+  <div>Cuota del mayor comprador<strong>${(100*buyers[0].sum/a.total).toFixed(1).replace(".",",")}%</strong></div></div>
+  <article><h2>Gasto mensual · millones de CLP</h2><div class="chart">${chart}</div>
+  <p>Grupo de gasto alto en amarillo · ${a.high.map(i=>names[i]).join(", ")||"Sin diferencias"}</p>
+  <small>K-means agrupa los 12 meses según su gasto dentro de la selección. Los grupos cambian al filtrar y no predicen compras.</small></article>
+  <div class="grid">${panels}</div><small>La barra indica qué parte del monto filtrado representa cada fila.</small>`;
+}
+form.onchange=render;
+form.onreset=()=>queueMicrotask(render);
+render();
+</script><script src="ui.js"></script></html>
